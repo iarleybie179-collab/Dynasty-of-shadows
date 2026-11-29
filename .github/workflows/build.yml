@@ -1,0 +1,63 @@
+
+name: Gerar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Compilar jogo
+        run: npm run build
+
+      - name: Preparar arquivos do jogo
+        run: |
+          mkdir -p www
+          if [ -d dist ]; then
+            cp -r dist/. www/
+          elif [ -d build ]; then
+            cp -r build/. www/
+          else
+            echo "Pasta dist ou build não encontrada"
+            exit 1
+          fi
+
+      - name: Instalar Capacitor
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Configurar Android
+        run: |
+          echo '{"appId":"com.iarley.meujogo","appName":"MeuJogo","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+
+      - name: Sincronizar Android
+        run: npx cap sync android
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MeuJogo-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
